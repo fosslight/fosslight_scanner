@@ -7,7 +7,7 @@ from fosslight_scanner.fosslight_scanner import (
     run_scanner, download_source, init, run_main, run_dependency, remove_tree
 )
 from fosslight_scanner import fosslight_scanner as scanner
-from fosslight_util.oss_item import FileItem, ScannerItem
+from fosslight_util.oss_item import FileItem, OssItem, ScannerItem
 from fosslight_util.constant import FOSSLIGHT_BINARY, FOSSLIGHT_DEPENDENCY, FOSSLIGHT_SOURCE, SHEET_NAME_FOR_SCANNER
 
 _SRC = SHEET_NAME_FOR_SCANNER[FOSSLIGHT_SOURCE]       # 'SRC_FL_Source'
@@ -624,6 +624,23 @@ def test_run_scanner_logs_no_marker_when_all_succeed(tmp_path, monkeypatch, capl
     _run_scanner_with(tmp_path, monkeypatch)
 
     assert not any("Analysis failed:" in message for message in caplog.messages)
+
+
+def test_dependency_sheet_keeps_combined_pypi_license():
+    from fosslight_dependency.dependency_item import DependencyItem
+
+    text = 'MIT License, Apache Software License (Apache License, Version 2.0)'
+    oss = OssItem()
+    oss.name = 'pypi:example'
+    oss.license = [text]
+    dep = DependencyItem()
+    dep.oss_items.append(oss)
+    scan_item = ScannerItem(FOSSLIGHT_DEPENDENCY, '')
+    scan_item.append_file_items([dep])
+
+    rows = scan_item.get_print_array(FOSSLIGHT_DEPENDENCY)
+
+    assert rows[0][3] == text
 
 
 def test_dependency_items_are_merged_even_when_dependency_fails(tmp_path, monkeypatch):
