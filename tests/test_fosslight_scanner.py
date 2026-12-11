@@ -643,6 +643,50 @@ def test_dependency_sheet_keeps_combined_pypi_license():
     assert rows[0][3] == text
 
 
+def test_dependency_sheet_keeps_license_file_names(tmp_path, monkeypatch):
+    from fosslight_dependency.dependency_item import DependencyItem
+    from fosslight_dependency.package_manager.Pypi import Pypi
+
+    site = tmp_path / 'site-packages'
+    dist = site / 'demo_pkg-1.0.dist-info'
+    (dist / 'licenses').mkdir(parents=True)
+    (dist / 'licenses' / 'LICENSE').write_text('mit-body', encoding='utf-8')
+    (dist / 'nested').mkdir()
+    (dist / 'nested' / 'COPYING').write_text('apache-body', encoding='utf-8')
+
+    scanner = Pypi(str(tmp_path), str(tmp_path), '', '')
+    monkeypatch.setattr(scanner, 'get_virtualenv_site_packages', lambda: str(site))
+
+    def names_for_text(source, is_filepath=False):
+        text = open(source, encoding='utf-8').read() if is_filepath else source
+        if 'mit-body' in text:
+            return 'MIT'
+        if 'apache-body' in text:
+            return 'Apache-2.0'
+        return ''
+
+    monkeypatch.setattr(
+        'fosslight_dependency.package_manager.Pypi.check_license_name',
+        names_for_text,
+    )
+    license_name = scanner._resolve_installed_package_license({
+        'name': 'demo-pkg',
+        'version': '1.0',
+        'license_file': ['licenses/LICENSE', 'COPYING'],
+    })
+    oss = OssItem()
+    oss.name = 'pypi:demo-pkg'
+    oss.license = [license_name] if license_name else ''
+    dep = DependencyItem()
+    dep.oss_items.append(oss)
+    scan_item = ScannerItem(FOSSLIGHT_DEPENDENCY, '')
+    scan_item.append_file_items([dep])
+
+    rows = scan_item.get_print_array(FOSSLIGHT_DEPENDENCY)
+
+    assert rows[0][3] == 'MIT,Apache-2.0'
+
+
 def test_dependency_items_are_merged_even_when_dependency_fails(tmp_path, monkeypatch):
     dep_item = ScannerItem(FOSSLIGHT_DEPENDENCY, "")
     dep_item.file_items[FOSSLIGHT_DEPENDENCY] = [FileItem("pom.xml")]
