@@ -3,6 +3,7 @@
 # FOSSLight Scanner
 # Copyright (c) 2020 LG Electronics Inc.
 # SPDX-License-Identifier: Apache-2.0
+import inspect
 import os
 import sys
 import re
@@ -112,6 +113,25 @@ def _all_exclude_mode_for_scanner(
     )
 
 
+def _git_id_for_token(git_id, git_token):
+    if git_token and not git_id:
+        return "oauth2"
+    return git_id
+
+
+def _dependency_git_kwargs(git_id, git_token):
+    git_id = _git_id_for_token(git_id, git_token)
+    parameters = inspect.signature(run_dependency_scanner).parameters
+    accepts_any = any(item.kind == inspect.Parameter.VAR_KEYWORD for item in parameters.values())
+    if accepts_any or ("git_id" in parameters and "git_token" in parameters):
+        return {"git_id": git_id, "git_token": git_token}
+    if git_token:
+        logger.warning(
+            "Installed fosslight_dependency does not accept --id and --git_token. "
+            "Dependency analysis continues without Git credentials.")
+    return {}
+
+
 def run_dependency(path_to_analyze, output_file_with_path, params="", path_to_exclude=[], formats=[],
                    recursive_dep=False, all_exclude_mode=(), git_id="", git_token=""):
     success = False
@@ -166,8 +186,7 @@ def run_dependency(path_to_analyze, output_file_with_path, params="", path_to_ex
             recursive=recursive_dep,
             all_exclude_mode=all_exclude_mode,
             runtime_config=runtime_config,
-            git_id=git_id,
-            git_token=git_token
+            **_dependency_git_kwargs(git_id, git_token)
         )
         if api_success and scan_result:
             success, result = scan_result
@@ -445,8 +464,7 @@ def download_source(link, out_dir, git_id="", git_token=""):
 
         link = link.strip()
         logger.info(f"Link to download: {link}")
-        if git_token and not git_id:
-            git_id = "oauth2"
+        git_id = _git_id_for_token(git_id, git_token)
         success, msg, oss_name, oss_version, _ = cli_download_and_extract(
             link, temp_src_dir, _output_dir,
             id=git_id, git_token=git_token)
