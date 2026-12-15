@@ -761,7 +761,7 @@ def test_run_main_reports_only_successfully_moved_paths(tmp_path, monkeypatch, c
     destination.write_text("old report")
     reports = []
 
-    def fake_run_scanner(src_path, dep_arguments, output_path, *args, report_results):
+    def fake_run_scanner(src_path, dep_arguments, output_path, *args, report_results, **kwargs):
         report = Path(output_path) / relative_report
         report.parent.mkdir(parents=True, exist_ok=True)
         report.write_text("current report")
