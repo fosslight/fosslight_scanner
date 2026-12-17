@@ -3,6 +3,7 @@
 # FOSSLight Scanner
 # Copyright (c) 2020 LG Electronics Inc.
 # SPDX-License-Identifier: Apache-2.0
+import inspect
 import os
 import sys
 import re
@@ -112,8 +113,27 @@ def _all_exclude_mode_for_scanner(
     )
 
 
+def _git_id_for_token(git_id, git_token):
+    if git_token and not git_id:
+        return "oauth2"
+    return git_id
+
+
+def _dependency_git_kwargs(git_id, git_token):
+    git_id = _git_id_for_token(git_id, git_token)
+    parameters = inspect.signature(run_dependency_scanner).parameters
+    accepts_any = any(item.kind == inspect.Parameter.VAR_KEYWORD for item in parameters.values())
+    if accepts_any or ("git_id" in parameters and "git_token" in parameters):
+        return {"git_id": git_id, "git_token": git_token}
+    if git_token:
+        logger.warning(
+            "Installed fosslight_dependency does not accept --id and --git_token. "
+            "Dependency analysis continues without Git credentials.")
+    return {}
+
+
 def run_dependency(path_to_analyze, output_file_with_path, params="", path_to_exclude=[], formats=[],
-                   recursive_dep=False, all_exclude_mode=()):
+                   recursive_dep=False, all_exclude_mode=(), git_id="", git_token=""):
     success = False
     result = ScannerItem(PKG_NAME, "")
 
@@ -165,7 +185,8 @@ def run_dependency(path_to_analyze, output_file_with_path, params="", path_to_ex
             graph_path="", graph_size=(600, 600),
             recursive=recursive_dep,
             all_exclude_mode=all_exclude_mode,
-            runtime_config=runtime_config
+            runtime_config=runtime_config,
+            **_dependency_git_kwargs(git_id, git_token)
         )
         if api_success and scan_result:
             success, result = scan_result
@@ -200,7 +221,8 @@ def run_scanner(src_path, dep_arguments, output_path, keep_raw_data=False,
                 correct_mode=True, correct_fpath="", ui_mode=False, path_to_exclude=[],
                 selected_source_scanner="all", source_write_json_file=False, source_print_matched_text=False,
                 source_time_out=120, kb_url="", kb_token="", binary_simple=False, formats=[],
-                recursive_dep=False, no_merge=False, report_results=None):
+                recursive_dep=False, no_merge=False, report_results=None,
+                git_id="", git_token=""):
 
     global _start_time
 
@@ -340,7 +362,8 @@ def run_scanner(src_path, dep_arguments, output_path, keep_raw_data=False,
                                                                excluded_path_with_default_exclusion,
                                                                excluded_path_without_dot,
                                                                excluded_files,
-                                                               cnt_file_except_skipped))
+                                                               cnt_file_except_skipped),
+                                                           git_id=git_id, git_token=git_token)
                 # An empty item means the dependency scanner crashed before returning a result.
                 if dep_scanitem.file_items:
                     all_scan_item.file_items.update(dep_scanitem.file_items)
@@ -441,8 +464,7 @@ def download_source(link, out_dir, git_id="", git_token=""):
 
         link = link.strip()
         logger.info(f"Link to download: {link}")
-        if git_token and not git_id:
-            git_id = "oauth2"
+        git_id = _git_id_for_token(git_id, git_token)
         success, msg, oss_name, oss_version, _ = cli_download_and_extract(
             link, temp_src_dir, _output_dir,
             id=git_id, git_token=git_token)
@@ -613,7 +635,8 @@ def run_main(mode_list, path_arg, dep_arguments, output_file_or_dir, file_format
                         correct_mode, correct_fpath, ui_mode, path_to_exclude,
                         selected_source_scanner, source_write_json_file, source_print_matched_text,
                         source_time_out, kb_url,
-                        kb_token, binary_simple, formats, recursive_dep, no_merge, report_results=report_results)
+                        kb_token, binary_simple, formats, recursive_dep, no_merge, report_results=report_results,
+                        git_id=git_id, git_token=git_token)
                     if failed_analyses:
                         analysis_success = False
                     if len(report_results) != len(formats) or not all(result[0] for result in report_results):

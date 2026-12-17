@@ -35,7 +35,7 @@ _HELP_MESSAGE_SCANNER = f"""
     -p <path>              Path to analyze
                            • Compare mode: path to two FOSSLight reports (excel/yaml)
     -w <url>               URL to download and analyze (git clone or wget)
-    --git_token <token>    Git HTTP personal access token for private URL (-w)
+    --git_token <token>    Git HTTP token or password for -w and dependency analysis
     --id <user>            Git HTTP credential username (with --git_token)
                            Default: oauth2 when only --git_token is given
     -f <format>            Output format ({', '.join(SUPPORT_FORMAT)})
